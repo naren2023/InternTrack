@@ -15,45 +15,65 @@ Students applying to dozens of internships and graduate roles often rely on scat
 - Provide a centralized, secure dashboard for managing internship and job applications.
 - Support complete CRUD operations with search, filtering, and sorting.
 - Track interview dates, meeting links, job descriptions, and personal notes.
-- Deliver real-time application analytics with interactive charts.
-- Enforce strict per-user data isolation using JWT authentication and Mongoose references.
+- Deliver application analytics with interactive charts.
+- Enforce per-user data isolation using JWT authentication and Mongoose references.
 
 ---
 
 ## Key Features
 
-- **Authentication & Security**
-  - User registration and login with `bcryptjs` password hashing (12 salt rounds).
-  - Stateless JWT authentication (Bearer header + HttpOnly cookie support).
-  - Protected frontend routes and Express middleware.
-  - Profile management (view stats, update name, logout).
-  - Per-user ownership checks on every application read, update, and delete.
-- **Interactive Dashboard**
-  - Live KPI cards: Total, Applied, Shortlisted, Interview, Rejected, and Selected.
-  - Response rate summary banner.
-  - Application status distribution donut chart (Recharts).
-  - 6-month application activity bar chart (Recharts).
-  - Recent applications table and upcoming interviews card.
-- **Application Management (Full CRUD)**
-  - Track company name, job role, job type, location, application date, status, job description, personal notes, interview date, and interview details.
-  - Debounced search across company, role, location, and notes.
-  - Filter by status and job type; sort by applied date, interview date, company name, or status (ascending/descending).
-  - Confirmation modal before deleting any record.
-- **Interview Tracker**
-  - Dedicated view grouped into **Upcoming**, **Pending Scheduling**, and **Past** interviews.
-- **Responsive Modern UI**
-  - SaaS-style sidebar layout with mobile drawer navigation, loading states, empty states, toast notifications, and inline validation errors.
+### Authentication & Security
+
+- User registration and login with `bcryptjs` password hashing (12 salt rounds).
+- Stateless JWT authentication (Bearer header + HttpOnly cookie support).
+- Protected frontend routes and Express middleware.
+- Profile management (view stats, update name, logout).
+- Per-user ownership checks on every application read, update, and delete.
+- IP-based rate limiting on login and registration endpoints.
+- Request validation and centralized error handling.
+
+### Interactive Dashboard
+
+- KPI cards: Total, Applied, Shortlisted, Interview, Rejected, and Selected.
+- Response rate summary.
+- Application status distribution donut chart using Recharts.
+- Six-month application activity bar chart using Recharts.
+- Recent applications table.
+- Upcoming interviews card.
+
+### Application Management (Full CRUD)
+
+- Track company name, job role, job type, location, application date, status, job description, personal notes, interview date, and interview details.
+- Debounced search across company, role, location, and notes.
+- Filter by status and job type.
+- Sort by applied date, interview date, company name, or status.
+- Ascending and descending sorting.
+- Confirmation modal before deleting a record.
+
+### Interview Tracker
+
+- Dedicated interview tracking view.
+- Interviews grouped into **Upcoming**, **Pending Scheduling**, and **Past**.
+
+### Responsive Modern UI
+
+- SaaS-style sidebar layout.
+- Mobile drawer navigation.
+- Loading and empty states.
+- Toast notifications.
+- Inline validation errors.
+- Responsive layouts for different screen sizes.
 
 ---
 
 ## Technology Stack
 
 | Layer | Technologies |
-| --- | --- |
+|---|---|
 | Frontend | React 18, Vite, Tailwind CSS, React Router DOM, Axios, Recharts, Lucide React |
 | Backend | Node.js, Express.js, express-validator, Helmet, CORS, Morgan, dotenv |
 | Database | MongoDB Atlas, Mongoose |
-| Auth & Security | JSON Web Tokens (JWT), bcryptjs |
+| Authentication & Security | JSON Web Tokens (JWT), bcryptjs |
 | Testing | Jest, Supertest |
 
 ---
@@ -62,20 +82,33 @@ Students applying to dozens of internships and graduate roles often rely on scat
 
 ```mermaid
 flowchart LR
-    A[React + Vite Frontend\nhttp://localhost:5173] -->|Axios + JWT Bearer| B[Express REST API\nhttp://localhost:5000/api]
-    B --> C[Auth & Validation Middleware]
+    A[React + Vite Frontend] -->|Axios HTTP Requests + JWT| B[Express REST API]
+    B --> C[Authentication and Validation Middleware]
     C --> D[MVC Controllers]
-    D --> E[(MongoDB Atlas\nUser & Application Collections)]
+    D --> E[Mongoose Models]
+    E --> F[(MongoDB Atlas)]
 ```
 
 The backend follows a clean **MVC architecture**:
-- `config/` – MongoDB Atlas connection setup (`db.js`)
-- `models/` – Mongoose schemas with validation and indexes (`User.js`, `Application.js`)
-- `middleware/` – JWT protection, request validation, and centralized error handling
-- `controllers/` – Business logic for auth, applications, and dashboard aggregations
-- `routes/` – REST endpoint declarations with `express-validator` rules
-- `utils/` – JWT token signing and cookie options
-- `tests/` – Jest + Supertest API integration test suite
+
+- `config/` – MongoDB Atlas connection setup.
+- `models/` – Mongoose schemas, validation, and indexes (`User.js`, `Application.js`).
+- `middleware/` – JWT protection, request validation, and centralized error handling.
+- `controllers/` – Business logic for authentication, applications, and dashboard aggregations.
+- `routes/` – REST endpoint declarations and validation rules.
+- `utils/` – JWT token signing and cookie options.
+- `tests/` – Jest and Supertest API integration test suite.
+
+### Application Request Flow
+
+1. The user performs an action through the React frontend.
+2. Axios sends an HTTP request to the Express REST API.
+3. Express routes direct the request to the appropriate middleware and controller.
+4. Authentication and validation middleware verify the request.
+5. Controllers execute the required business logic.
+6. Mongoose communicates with MongoDB Atlas.
+7. The backend returns a JSON response to the frontend.
+8. React updates the interface based on the response.
 
 ---
 
@@ -118,11 +151,10 @@ InternTrack/
 │   │   ├── index.css
 │   │   └── main.jsx
 │   ├── .env.example
-│   ├── index.html
 │   ├── package.json
-│   ├── postcss.config.js
 │   ├── tailwind.config.js
 │   └── vite.config.js
+│
 ├── server/
 │   ├── config/
 │   │   └── db.js
@@ -147,6 +179,7 @@ InternTrack/
 │   ├── app.js
 │   ├── package.json
 │   └── server.js
+│
 ├── screenshots/
 ├── .gitignore
 ├── CODE0_USAGE.md
@@ -157,162 +190,323 @@ InternTrack/
 
 ## Database Schema
 
-### `User` Collection
-| Field | Type | Notes |
-| --- | --- | --- |
+### User Collection
+
+| Field | Type | Description |
+|---|---|---|
 | `name` | String | Required, trimmed, 2–80 characters |
 | `email` | String | Required, unique, lowercase, validated email |
-| `password` | String | Required, min 6 chars, bcrypt-hashed, `select: false` |
-| `createdAt` / `updatedAt` | Date | Managed via Mongoose timestamps |
+| `password` | String | Required, minimum 6 characters, bcrypt-hashed, `select: false` |
+| `createdAt` / `updatedAt` | Date | Managed through Mongoose timestamps |
 
-### `Application` Collection
-| Field | Type | Notes |
-| --- | --- | --- |
-| `userId` | ObjectId | Ref: `User`, required, indexed |
-| `companyName` | String | Required, trimmed, max 120 chars |
-| `jobRole` | String | Required, trimmed, max 120 chars |
-| `jobType` | String | Enum: `Internship`, `Full-time`, `Part-time`, `Contract`, `Remote` |
-| `location` | String | Required, trimmed, max 120 chars |
+### Application Collection
+
+| Field | Type | Description |
+|---|---|---|
+| `userId` | ObjectId | Reference to User, required and indexed |
+| `companyName` | String | Required, trimmed, maximum 120 characters |
+| `jobRole` | String | Required, trimmed, maximum 120 characters |
+| `jobType` | String | Internship, Full-time, Part-time, Contract, Remote |
+| `location` | String | Required, trimmed, maximum 120 characters |
 | `applicationDate` | Date | Required, defaults to current date |
-| `status` | String | Enum: `Applied`, `Shortlisted`, `Interview`, `Rejected`, `Selected` |
-| `description` | String | Optional, max 3000 chars |
-| `notes` | String | Optional, max 2000 chars |
-| `interviewDate` | Date | Optional (`null` when not scheduled) |
-| `interviewDetails` | String | Optional, max 1000 chars |
-| `createdAt` / `updatedAt` | Date | Managed via Mongoose timestamps |
+| `status` | String | Applied, Shortlisted, Interview, Rejected, Selected |
+| `description` | String | Optional, maximum 3000 characters |
+| `notes` | String | Optional, maximum 2000 characters |
+| `interviewDate` | Date | Optional, null when not scheduled |
+| `interviewDetails` | String | Optional, maximum 1000 characters |
+| `createdAt` / `updatedAt` | Date | Managed through Mongoose timestamps |
 
-Compound indexes: `{ userId: 1, applicationDate: -1 }`, `{ userId: 1, status: 1 }`, `{ userId: 1, interviewDate: 1 }`, `{ userId: 1, companyName: 1, jobRole: 1 }`.
+### Database Indexes
+
+Compound indexes are used to support common user-scoped queries:
+
+- `{ userId: 1, applicationDate: -1 }`
+- `{ userId: 1, status: 1 }`
+- `{ userId: 1, interviewDate: 1 }`
+- `{ userId: 1, companyName: 1, jobRole: 1 }`
 
 ---
 
 ## API Documentation
 
-Base URL: `http://localhost:5000/api`
+Base URL:
+
+```text
+http://localhost:5000/api
+```
 
 ### Health Check
-| Method | Endpoint | Access | Description |
-| --- | --- | --- | --- |
-| `GET` | `/health` | Public | Server and database connection status |
 
-### Authentication
 | Method | Endpoint | Access | Description |
-| --- | --- | --- | --- |
-| `POST` | `/auth/register` | Public | Register user, hash password, return JWT + user |
-| `POST` | `/auth/login` | Public | Authenticate user, return JWT + user |
-| `POST` | `/auth/logout` | Public | Clear session cookie and confirm logout |
-| `GET` | `/auth/me` | Private | Get currently authenticated user |
-| `PUT` | `/auth/me` | Private | Update authenticated user's name |
+|---|---|---|---|
+| GET | `/health` | Public | Server and database connection status |
 
-### Applications (All Private – require `Authorization: Bearer <token>`)
+### Authentication APIs
+
+| Method | Endpoint | Access | Description |
+|---|---|---|---|
+| POST | `/auth/register` | Public | Register a user and return authentication details |
+| POST | `/auth/login` | Public | Authenticate a user |
+| POST | `/auth/logout` | Public | Clear the session cookie |
+| GET | `/auth/me` | Private | Get the authenticated user's profile |
+| PUT | `/auth/me` | Private | Update the authenticated user's name |
+
+### Application APIs
+
+All application endpoints are private and require authentication using a Bearer token.
+
 | Method | Endpoint | Description |
-| --- | --- | --- |
-| `GET` | `/applications` | List user's applications (query: `search`, `status`, `jobType`, `hasInterview`, `sortBy`, `order`) |
-| `POST` | `/applications` | Create a new application for the logged-in user |
-| `GET` | `/applications/stats` | Aggregated counts, response rate, distribution, 6-month trend, recent apps & upcoming interviews |
-| `GET` | `/applications/:id` | Retrieve single application (owner verified) |
-| `PUT` | `/applications/:id` | Update application (owner verified) |
-| `DELETE` | `/applications/:id` | Delete application (owner verified) |
+|---|---|---|
+| GET | `/applications` | List the logged-in user's applications |
+| POST | `/applications` | Create a new application |
+| GET | `/applications/stats` | Retrieve dashboard statistics and analytics |
+| GET | `/applications/:id` | Retrieve a single application with ownership verification |
+| PUT | `/applications/:id` | Update an application with ownership verification |
+| DELETE | `/applications/:id` | Delete an application with ownership verification |
+
+### Supported Application Query Parameters
+
+- `search` – Search across supported application fields.
+- `status` – Filter by application status.
+- `jobType` – Filter by job type.
+- `hasInterview` – Filter applications based on interview scheduling.
+- `sortBy` – Sort using supported fields.
+- `order` – Specify ascending or descending order.
+
+Invalid or unsupported query parameters are rejected through request validation.
 
 ---
 
 ## Environment Setup
 
-Copy `server/.env.example` to `server/.env` and fill in your real MongoDB Atlas URI and a secure random `JWT_SECRET`:
+### Backend Environment Variables
+
+Copy `server/.env.example` to `server/.env` and configure your own values.
 
 ```env
 PORT=5000
-MONGO_URI=mongodb+srv://USERNAME:PASSWORD@CLUSTER_HOST/interntrack?retryWrites=true&w=majority
-JWT_SECRET=YOUR_RANDOM_64_CHAR_HEX_SECRET
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_secure_random_secret
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
 NODE_ENV=development
 ```
 
-To generate a strong JWT secret:
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+Optional authentication rate-limit configuration:
+
+```env
+AUTH_RATE_LIMIT_MAX=10
+AUTH_RATE_LIMIT_WINDOW_MS=900000
 ```
 
-Optional frontend configuration (`client/.env`):
+### Frontend Environment Variables
+
+Create `client/.env` if required by your frontend configuration:
+
 ```env
 VITE_API_URL=/api
 ```
 
-> **Security Note:** Never commit `.env` files or database credentials. `.gitignore` already excludes all `.env` files except `.env.example`.
+Use the variable names defined in the actual project configuration.
+
+### Generate a Secure JWT Secret
+
+```bash
+node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+```
+
+> **Security Note:** Never commit `.env` files, database credentials, or private JWT secrets. The `.gitignore` file should exclude actual environment files while retaining `.env.example`.
 
 ---
 
 ## Installation & Running Locally
 
-### 1. Backend
+### Prerequisites
+
+- Node.js and npm.
+- MongoDB Atlas account or a local MongoDB instance.
+- Git.
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/naren2023/InternTrack.git
+cd InternTrack
+```
+
+### 2. Install Backend Dependencies
+
 ```bash
 cd server
 npm install
+```
+
+### 3. Configure Backend Environment
+
+Create `server/.env` using the variables described in the Environment Setup section.
+
+### 4. Start the Backend
+
+```bash
 npm run dev
 ```
-The Express server connects to MongoDB Atlas **before** listening on `http://localhost:5000`.
 
-### 2. Frontend (separate terminal)
+The Express server connects to MongoDB before listening on `http://localhost:5000`.
+
+### 5. Install Frontend Dependencies
+
+Open another terminal:
+
 ```bash
 cd client
 npm install
+```
+
+### 6. Start the Frontend
+
+```bash
 npm run dev
 ```
-Open `http://localhost:5173` in your browser.
+
+Open the local URL displayed by Vite. The default development URL is:
+
+```text
+http://localhost:5173
+```
 
 ---
 
 ## Testing
 
-The backend includes a Jest + Supertest integration suite covering:
+The backend uses Jest and Supertest for automated API testing.
+
+The test coverage includes:
+
 1. User registration and duplicate email rejection.
 2. Valid and invalid login credentials.
-3. Protected route authorization checks (`401`).
-4. Fetching current user profile (`/api/auth/me`).
-5. Creating applications and invalid input validation (`400`).
+3. Protected route authorization checks.
+4. Fetching the authenticated user's profile.
+5. Creating applications and invalid input validation.
 6. Listing applications with search and status filters.
 7. Updating applications.
-8. Dashboard statistics aggregation accuracy.
-9. User data isolation (`403` when User B accesses/edits/deletes User A's record).
-10. Deleting applications and verifying `404` afterward.
-11. Invalid ObjectId error handling (`400`).
+8. Dashboard statistics aggregation.
+9. User data isolation.
+10. Deleting applications.
+11. Invalid ObjectId error handling.
 12. Logout endpoint response.
+13. Authentication rate limiting.
+14. Application query validation and filtering regression cases.
 
-Run all tests (unit + MongoDB integration suite):
+### Run Backend Tests
+
 ```bash
 cd server
 npm test
 ```
 
-Latest verified test results:
-- **Backend Jest Suite (`npm test`):** **2/2 suites passed, 24/24 tests passed** (`tests/validation.test.js`: 9/9 passed, `tests/api.test.js`: 15/15 passed against live MongoDB Atlas).
-- **Frontend Production Build (`npm run build`):** **Passed** (2,079 modules transformed, 0 errors).
-- **Live Browser End-to-End Verification:** All 12 flows passed on `http://localhost:5173` proxied to `http://localhost:5000` (unauthenticated redirect, registration, dashboard KPIs & Recharts donut/bar charts, add application, search/filter/reset, edit, Interview Tracker, Profile, delete confirmation modal, sign out, invalid login 401 inline alert, and mobile 390×844 responsiveness with zero console errors).
+### Build the Frontend
 
-Build verification for the frontend:
 ```bash
 cd client
 npm run build
 ```
 
+### Recorded Development Verification
+
+The following results were recorded during separate development and verification activities:
+
+- **Backend baseline verification:** 2/2 suites and 24/24 tests passed.
+- **Authentication rate-limiting activity:** 3 suites and 26/26 tests passed.
+- **Application query validation activity:** 3 suites and 29/29 tests passed.
+- **Frontend production build:** Reported successful during development.
+- **Browser testing:** Reported successful for 12 application workflows, including registration, dashboard, CRUD operations, search, filters, interview tracking, profile, logout, invalid login, and mobile responsiveness.
+
+These are results from their respective verification activities, not a claim that all three test counts belong to one test run. Run the current project test and build commands to reproduce the results.
+
 ---
 
 ## Screenshots
 
-Place application screenshots inside the `screenshots/` directory and link them here:
+Application screenshots are stored in the `screenshots/` directory.
 
-- `screenshots/login.png` – Login & Registration pages
-- `screenshots/dashboard.png` – Analytics Dashboard with KPI cards and charts
-- `screenshots/applications.png` – Searchable & filterable Applications table
-- `screenshots/interviews.png` – Interview Tracker view
-- `screenshots/profile.png` – User Profile page
+### Login Page
+
+![Login Page](screenshots/login.png)
+
+### Registration Page
+
+![Registration Page](screenshots/register.png)
+
+### Dashboard
+
+![Dashboard](screenshots/dashboard.png)
+
+### Applications
+
+![Applications](screenshots/applications.png)
+
+### Interview Tracker
+
+![Interview Tracker](screenshots/interviews.png)
+
+### Profile
+
+![Profile](screenshots/profile.png)
+
+---
+
+## Code0-Assisted Development
+
+Code0 was used as an AI development assistant during selected development activities. I reviewed the suggested changes, examined the relevant source files, and independently verified the implementation.
+
+### 1. Architecture Analysis
+
+- Used Code0 to analyze the frontend and backend project structure.
+- Reviewed authentication flow, API request lifecycle, MVC architecture, and MongoDB models.
+- Independently examined the source files to understand the application architecture.
+- **Outcome:** Improved understanding of the existing codebase. No source files were modified during this activity.
+
+### 2. Authentication Security – Rate Limiting
+
+- Used Code0 to identify missing rate limiting on login and registration endpoints.
+- Implemented configurable IP-based rate limiting.
+- Added support for HTTP 429 responses and Retry-After headers.
+- Independently reviewed the middleware, authentication routes, and regression tests.
+- **Verification:** 3 test suites and 26 tests passed for this activity.
+- **Limitation:** The rate limiter uses in-memory storage and requires a shared store for multi-instance deployment.
+
+### 3. Application Query Validation and Filtering
+
+- Used Code0 to analyze application search, filtering, and sorting behavior.
+- Implemented strict query parameter validation and safe sorting rules.
+- Improved handling of search terms and interview filters.
+- Independently reviewed the controller, routes, frontend changes, and regression tests.
+- **Verification:** 3 test suites and 29 tests passed for this activity.
+
+These activities helped improve code understanding, authentication security, and application query handling while maintaining independent review and verification.
+
+For more details, see [CODE0_USAGE.md](./CODE0_USAGE.md).
 
 ---
 
 ## Future Enhancements
 
-- Email reminders for upcoming interviews using Nodemailer / cron jobs.
-- Resume & cover letter version attachments per application (Cloud Storage / S3).
+- Email reminders for upcoming interviews using Nodemailer and scheduled jobs.
+- Resume and cover letter attachments per application using cloud storage.
 - Kanban drag-and-drop board view for moving applications across stages.
-- CSV / PDF export of application history.
+- CSV and PDF export of application history.
 - Chrome extension to save job postings with one click.
+
+---
+
+## Author
+
+**Narendra**
+
+GitHub: [https://github.com/naren2023](https://github.com/naren2023)
+
+Project Repository: [InternTrack](https://github.com/naren2023/InternTrack)
+
+---
+
+*Developed as part of the Frigga Cloud Software Developer Intern Assessment.*
