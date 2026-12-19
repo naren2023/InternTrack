@@ -62,6 +62,7 @@ const getApplications = async (req, res, next) => {
     } = req.query;
 
     const filter = { userId: req.user._id };
+    const andConditions = [];
 
     if (status && status !== 'All') {
       filter.status = status;
@@ -72,31 +73,38 @@ const getApplications = async (req, res, next) => {
     }
 
     if (hasInterview === 'true') {
-      filter.$or = [{ interviewDate: { $ne: null } }, { status: 'Interview' }];
+      andConditions.push({
+        $or: [{ interviewDate: { $ne: null } }, { status: 'Interview' }],
+      });
+    } else if (hasInterview === 'false') {
+      andConditions.push({
+        interviewDate: null,
+        status: { $ne: 'Interview' },
+      });
     }
 
     if (search.trim()) {
       const regex = new RegExp(escapeRegex(search.trim()), 'i');
-      const searchCond = {
+      andConditions.push({
         $or: [
           { companyName: regex },
           { jobRole: regex },
           { location: regex },
           { notes: regex },
         ],
-      };
-
-      if (filter.$or) {
-        filter.$and = [{ $or: filter.$or }, searchCond];
-        delete filter.$or;
-      } else {
-        filter.$or = searchCond.$or;
-      }
+      });
     }
 
-    const sortField = ALLOWED_SORT_FIELDS[sortBy] || 'applicationDate';
+    const sortField = Object.prototype.hasOwnProperty.call(ALLOWED_SORT_FIELDS, sortBy)
+      ? ALLOWED_SORT_FIELDS[sortBy]
+      : 'applicationDate';
     const sortDir = order === 'asc' ? 1 : -1;
-    const sort = { [sortField]: sortDir, createdAt: -1 };
+    const sort = { [sortField]: sortDir };
+    sort[sortField === 'createdAt' ? '_id' : 'createdAt'] = -1;
+
+    if (andConditions.length > 0) {
+      filter.$and = andConditions;
+    }
 
     const applications = await Application.find(filter).sort(sort);
 

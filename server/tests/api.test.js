@@ -153,6 +153,97 @@ describeIfDb('InternTrack API Integration Tests', () => {
     expect(res.body.applications[0]._id).toBe(appAId);
   });
 
+  test('6b. Reject malformed, unsupported, repeated, and oversized list query parameters', async () => {
+    const invalidQueries = [
+      'status=Unknown',
+      'jobType=Unknown',
+      'hasInterview=yes',
+      'sortBy=__proto__',
+      'order=sideways',
+      'search=one&search=two',
+      'search%5Bterm%5D=Frigga',
+      `search=${'a'.repeat(101)}`,
+      'unsupported=value',
+    ];
+
+    for (const query of invalidQueries) {
+      const res = await request(app)
+        .get(`/api/applications?${query}`)
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(res.status).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(Array.isArray(res.body.errors)).toBe(true);
+    }
+  });
+
+  test('6c. Search treats regex syntax literally and interview filter supports both values', async () => {
+    const literalSearch = await request(app)
+      .get('/api/applications?search=Frigga.*')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(literalSearch.status).toBe(200);
+    expect(literalSearch.body.count).toBe(0);
+
+    const withInterview = await request(app)
+      .get('/api/applications?hasInterview=true')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(withInterview.status).toBe(200);
+    expect(withInterview.body.count).toBe(1);
+    expect(withInterview.body.applications[0]._id).toBe(appAId);
+
+    const withoutInterview = await request(app)
+      .get('/api/applications?hasInterview=false')
+      .set('Authorization', `Bearer ${tokenA}`);
+    expect(withoutInterview.status).toBe(200);
+    expect(withoutInterview.body.count).toBe(0);
+  });
+
+  test('6d. createdAt sorting honors the requested direction', async () => {
+    const older = await Application.create({
+      userId: userAId,
+      companyName: 'Older sort fixture',
+      jobRole: 'Developer',
+      location: 'Remote',
+    });
+    const newer = await Application.create({
+      userId: userAId,
+      companyName: 'Newer sort fixture',
+      jobRole: 'Developer',
+      location: 'Remote',
+    });
+    const olderDate = new Date('2020-01-01T00:00:00.000Z');
+    const newerDate = new Date('2021-01-01T00:00:00.000Z');
+    await Application.collection.updateOne(
+      { _id: older._id },
+      { $set: { createdAt: olderDate } }
+    );
+    await Application.collection.updateOne(
+      { _id: newer._id },
+      { $set: { createdAt: newerDate } }
+    );
+
+    try {
+      const ascending = await request(app)
+        .get('/api/applications?sortBy=createdAt&order=asc')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(ascending.status).toBe(200);
+      expect(ascending.body.applications.slice(0, 2).map((item) => item._id)).toEqual([
+        older._id.toString(),
+        newer._id.toString(),
+      ]);
+
+      const descending = await request(app)
+        .get('/api/applications?sortBy=createdAt&order=desc')
+        .set('Authorization', `Bearer ${tokenA}`);
+      expect(descending.status).toBe(200);
+      expect(descending.body.applications.slice(0, 2).map((item) => item._id)).toEqual([
+        appAId,
+        newer._id.toString(),
+      ]);
+    } finally {
+      await Application.deleteMany({ _id: { $in: [older._id, newer._id] } });
+    }
+  });
+
   test('7. Update application for User A', async () => {
     const res = await request(app)
       .put(`/api/applications/${appAId}`)

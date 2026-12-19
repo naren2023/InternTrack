@@ -109,6 +109,7 @@ export default function Applications() {
             <input
               type="text"
               value={search}
+              maxLength={100}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search company, role, location, or notes..."
               className="input-field pl-10"

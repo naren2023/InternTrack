@@ -1,5 +1,5 @@
 const express = require('express');
-const { body, param } = require('express-validator');
+const { body, param, query } = require('express-validator');
 const {
   getApplications,
   getStats,
@@ -13,6 +13,70 @@ const validateRequest = require('../middleware/validateRequest');
 const { JOB_TYPES, APPLICATION_STATUSES } = require('../models/Application');
 
 const router = express.Router();
+
+const allowedApplicationQueryParams = new Set([
+  'search',
+  'status',
+  'jobType',
+  'hasInterview',
+  'sortBy',
+  'order',
+]);
+
+const rejectUnknownApplicationQueryParams = (req, res, next) => {
+  const unknownParams = Object.keys(req.query).filter(
+    (key) => !allowedApplicationQueryParams.has(key)
+  );
+  if (unknownParams.length > 0) {
+    const errors = unknownParams.map((field) => ({
+      field,
+      message: `Unsupported query parameter: ${field}`,
+    }));
+    return res.status(400).json({
+      success: false,
+      message: errors[0].message,
+      errors,
+    });
+  }
+  return next();
+};
+
+const applicationQueryValidators = [
+  query('search')
+    .optional()
+    .isString()
+    .withMessage('Search must be a single string')
+    .bail()
+    .trim()
+    .isLength({ max: 100 })
+    .withMessage('Search cannot exceed 100 characters'),
+  query('status')
+    .optional()
+    .isString()
+    .withMessage('Status must be a single string')
+    .bail()
+    .isIn(['All', ...APPLICATION_STATUSES])
+    .withMessage('Status must be All or a supported application status'),
+  query('jobType')
+    .optional()
+    .isString()
+    .withMessage('Job type must be a single string')
+    .bail()
+    .isIn(['All', ...JOB_TYPES])
+    .withMessage('Job type must be All or a supported job type'),
+  query('hasInterview')
+    .optional()
+    .isIn(['true', 'false'])
+    .withMessage('hasInterview must be true or false'),
+  query('sortBy')
+    .optional()
+    .isIn(['applicationDate', 'createdAt', 'interviewDate', 'companyName', 'status'])
+    .withMessage('sortBy must be a supported application field'),
+  query('order')
+    .optional()
+    .isIn(['asc', 'desc'])
+    .withMessage('order must be asc or desc'),
+];
 
 const idValidator = [
   param('id').isMongoId().withMessage('Invalid application ID format'),
@@ -102,7 +166,12 @@ router.get('/stats', getStats);
 
 router
   .route('/')
-  .get(getApplications)
+  .get(
+    rejectUnknownApplicationQueryParams,
+    applicationQueryValidators,
+    validateRequest,
+    getApplications
+  )
   .post(applicationBodyValidators(false), validateRequest, createApplication);
 
 router
