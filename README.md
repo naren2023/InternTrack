@@ -433,9 +433,6 @@ Application screenshots are stored in the `screenshots/` directory.
 
 ![Login Page](screenshots/login.png)
 
-### Registration Page
-
-![Registration Page](screenshots/register.png)
 
 ### Dashboard
 
